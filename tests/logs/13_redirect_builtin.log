@@ -1,0 +1,6 @@
+minishell> pwd > /tmp/ms_redirect_pwd.txt
+minishell> cat /tmp/ms_redirect_pwd.txt
+/home/claude/ms/cse233-a3-minishell
+minishell> echo after
+after
+minishell> 

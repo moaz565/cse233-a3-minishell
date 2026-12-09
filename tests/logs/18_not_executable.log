@@ -1,0 +1,5 @@
+minishell> /etc/passwd
+minishell: /etc/passwd: permission denied
+minishell> echo still-here
+still-here
+minishell> 

@@ -1,0 +1,2 @@
+echo $HOME
+echo [$NOT_SET_ANYWHERE]

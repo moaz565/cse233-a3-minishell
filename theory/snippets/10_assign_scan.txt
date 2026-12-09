@@ -1,0 +1,10 @@
+if (expect_assign && yytext[0] == '=') {   /* the '=' of NAME=value */
+    expect_assign = 0;
+    if (yyleng == 1) { yyless(1); return ASSIGN_EMPTY; }
+    after_assign = 1; yyless(1); return ASSIGN;
+}
+if (after_assign) { ... return WORD; }     /* the value */
+if (prefix_ok && name_length > 0) {        /* NAME=... before the command */
+    expect_assign = 1; yyless(name_length); return WORD;
+}
+prefix_ok = 0;                             /* the command word itself */

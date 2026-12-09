@@ -1,0 +1,4 @@
+minishell> false
+minishell> echo $?
+1
+minishell> 

@@ -1,0 +1,16 @@
+typedef struct {
+    char *argv[MAX_ARGS + 1];   /* NULL terminated, ready for execvp */
+    int   argc;
+    char *in_path;              /* < file, or NULL */
+    char *out_path;             /* > file or >> file, or NULL */
+    int   append;               /* 1 for >> */
+    char *env_name[MAX_ENV];    /* NAME=value prefixes, set in the child only */
+    char *env_value[MAX_ENV];
+    int   nenv;
+} SimpleCommand;
+
+typedef struct {
+    SimpleCommand *cmd[MAX_PIPELINE];   /* at most two: one pipe */
+    int ncmds;
+    int background;
+} Pipeline;

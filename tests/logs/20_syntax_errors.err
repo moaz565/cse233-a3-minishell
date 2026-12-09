@@ -1,0 +1,8 @@
+minishell> | ls
+minishell: syntax error
+minishell> echo a | | b
+minishell: syntax error
+minishell> echo >
+minishell: syntax error
+minishell> echo still-here
+minishell> 

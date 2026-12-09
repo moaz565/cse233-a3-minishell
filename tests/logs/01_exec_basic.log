@@ -1,0 +1,5 @@
+minishell> echo hello world
+hello world
+minishell> echo one two three
+one two three
+minishell> 

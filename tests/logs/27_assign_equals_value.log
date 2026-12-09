@@ -1,0 +1,4 @@
+minishell> PAIR=k=v
+minishell> echo $PAIR
+k=v
+minishell> 

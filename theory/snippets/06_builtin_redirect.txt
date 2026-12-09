@@ -1,0 +1,9 @@
+fflush(NULL);                     /* nothing buffered for the old target */
+saved_out = dup(STDOUT_FILENO);
+fd = open(cmd->out_path, flags, 0666);
+dup2(fd, STDOUT_FILENO);
+close(fd);
+status = builtin_run(cmd);
+fflush(NULL);                     /* push the built-in's output to the file */
+dup2(saved_out, STDOUT_FILENO);   /* put the terminal back */
+close(saved_out);

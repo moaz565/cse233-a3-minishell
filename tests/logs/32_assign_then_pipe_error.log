@@ -1,0 +1,5 @@
+minishell> A=1 | cat
+minishell: syntax error
+minishell> echo after
+after
+minishell> 

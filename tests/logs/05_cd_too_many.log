@@ -1,0 +1,6 @@
+minishell> cd /tmp
+minishell> cd a b
+minishell: cd: too many arguments
+minishell> pwd
+/tmp
+minishell> 

@@ -1,0 +1,7 @@
+while (waitpid(pid, &status, 0) < 0) {
+    if (errno == EINTR) continue;      /* a signal interrupted us: retry */
+    ...report and give up...
+}
+if (WIFEXITED(status))        code = WEXITSTATUS(status);
+else if (WIFSIGNALED(status)) code = 128 + WTERMSIG(status);
+else                          code = 1;

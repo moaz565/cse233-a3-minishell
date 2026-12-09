@@ -1,0 +1,5 @@
+minishell> cd /tmp
+minishell> cd
+minishell> pwd
+/root
+minishell> 

@@ -1,0 +1,4 @@
+minishell> nosuchcommand_xyz
+minishell: nosuchcommand_xyz: command not found
+minishell> echo still-here
+minishell> 

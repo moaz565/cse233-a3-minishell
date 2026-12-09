@@ -1,0 +1,4 @@
+minishell> cd /tmp
+minishell> cd
+minishell> pwd
+minishell> 

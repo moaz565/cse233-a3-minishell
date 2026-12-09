@@ -1,0 +1,6 @@
+minishell> echo one > /tmp/ms_redirect_append.txt
+minishell> echo two >> /tmp/ms_redirect_append.txt
+minishell> cat /tmp/ms_redirect_append.txt
+one
+two
+minishell> 

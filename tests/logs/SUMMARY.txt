@@ -1,0 +1,4 @@
+mini shell test run - Wed Dec  9 10:29:12 UTC 2026
+binary: ./minishell
+passed: 32
+failed: 0

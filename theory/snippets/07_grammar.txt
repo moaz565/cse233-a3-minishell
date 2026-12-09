@@ -1,0 +1,32 @@
+line:
+    EOL                          /* empty or whitespace-only line */
+  | pipeline EOL                 /* run it */
+  | pipeline AMP EOL             /* run it in the background */
+  | assignments EOL              /* NAME=value ... : set shell variables */
+  | assignments pipeline EOL     /* NAME=value cmd : override for cmd only */
+  | assignments pipeline AMP EOL
+  | error EOL                    /* syntax error: recover here */
+  ;
+
+assignments:
+    assignment
+  | assignments assignment
+  ;
+
+assignment:
+    WORD ASSIGN WORD             /* NAME=value */
+  | WORD ASSIGN_EMPTY            /* NAME=  (empty value) */
+  ;
+
+pipeline:
+    command
+  | command PIPE command
+  ;
+
+command:
+    WORD                   /* the program */
+  | command WORD           /* one more argument */
+  | command LT WORD        /* < file   */
+  | command GT WORD        /* > file   */
+  | command GTGT WORD      /* >> file  */
+  ;
