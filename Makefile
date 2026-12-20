@@ -22,7 +22,7 @@ $(TARGET): $(OBJS)
 shell.tab.c shell.tab.h: shell.y $(HEADERS)
 	$(BISON) -d -o shell.tab.c shell.y
 
-# Flex bytl3 el scanner w by3ml include l shell.tab.h
+# Flex bytl3 el scanner
 shell.lex.c: shell.l shell.tab.h
 	$(FLEX) -o shell.lex.c shell.l
 

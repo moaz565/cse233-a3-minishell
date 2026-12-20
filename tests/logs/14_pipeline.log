@@ -1,3 +1,0 @@
-minishell> ls /usr/bin | wc -l
-1087
-minishell> 

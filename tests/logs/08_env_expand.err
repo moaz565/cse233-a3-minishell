@@ -1,3 +1,0 @@
-minishell> echo $HOME
-minishell> echo [$NOT_SET_ANYWHERE]
-minishell> 

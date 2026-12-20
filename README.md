@@ -1,74 +1,97 @@
-# CSE233 - Assignment 3: Mini Shell
+# CSE233 Assignment 3 - Mini Shell
 
-Simple Bash-like shell in C using Flex, Bison, and POSIX system calls (`fork`, `execvp`, `waitpid`, `pipe`, `dup2`, `open`/`close`).
+**Name:** Moaz Ammar  
+**Student ID:** 24100453  
 
-Author: Moaz Ammar
+This is an implementation of a simple Bash-like shell in C using Flex and Bison for parsing, and POSIX system calls (`fork`, `execvp`, `waitpid`, `pipe`, `dup2`, `open`, `close`) for process creation and command execution.
 
-## Build & Run
+---
 
-Make sure `gcc`/`cc`, `make`, `flex`, and `bison` are installed:
+## How to Build and Run
 
-```sh
+Make sure `gcc`, `make`, `flex`, and `bison` are installed.
+
+To build the executable:
+```bash
 make
+```
+
+To run the shell:
+```bash
 ./minishell
 ```
 
-To clean build files:
-
-```sh
+To clean compiled files:
+```bash
 make clean
 ```
 
-If `flex` or `bison` are in a custom path:
+---
 
-```sh
-make FLEX=/path/to/flex BISON=/path/to/bison
-```
+## File Structure
 
-## Project Structure
+- `shell.l`: Lex/Flex scanner file that tokenizes commands, arguments, pipes, redirections, background operator, assignments, and ignores comments (`#`) and whitespace.
+- `shell.y`: Yacc/Bison parser file that defines grammar rules and builds `SimpleCommand` and `Pipeline` data structures without executing them in the parser actions.
+- `shell.h`: Common header file with struct definitions and function prototypes.
+- `command.c`: Functions to create, update, and free `SimpleCommand` and `Pipeline` structs.
+- `parser.c`: Interface between the main shell loop and Flex/Bison.
+- `executor.c`: Handles running commands using `fork()`, `execvp()`, setting up I/O redirection (`dup2`), single pipes (`pipe`), and waiting for children with `waitpid()`.
+- `builtins.c`: Built-in commands (`cd`, `pwd`, `exit`) executed directly inside the shell process.
+- `main.c`: Main shell loop, displays the `minishell> ` prompt, reads lines with `getline()`, handles `Ctrl-D` (EOF), and updates environment variables.
+- `Makefile`: Automates building the project with `flex` and `bison -d`.
+- `screenshots/`: Contains screenshots demonstrating the shell execution and test cases.
 
-- `shell.l`: Flex scanner (tokens: `WORD`, `PIPE`, `LT`, `GT`, `GTGT`, `AMP`, `ASSIGN`, `ASSIGN_EMPTY`, `EOL`, comments `#`, and `$VAR` / `$?` expansion).
-- `shell.y`: Bison grammar that builds `SimpleCommand` and `Pipeline` structs and handles syntax errors with `yyerror`.
-- `shell.h`: Shared structs and function prototypes.
-- `command.c`: Memory arena and builder functions for `SimpleCommand` and `Pipeline`.
-- `parser.c`: Calls `yy_scan_string` and `yyparse` for each line and returns the `ParsedLine` to `main.c`.
-- `executor.c`: Runs built-ins, forks external commands, sets up redirections (`dup2`) and single pipes (`pipe`), and waits for children.
-- `builtins.c`: Built-in commands (`cd`, `pwd`, `exit`, `help`) running directly in the shell process.
-- `main.c`: Main prompt loop (`minishell> `), `getline`, `Ctrl-D` (EOF) handling, and variable assignments.
-- `Makefile`: Builds `minishell` using `flex` and `bison -d`.
-- `theory/theory-answers.pdf`: Written answers for the OS concepts used in this assignment.
-- `tests/`: Automated test script (`run_tests.sh`), FD leak check (`check_fds.py`), and logs.
-- `screenshots/`: Screenshots of test runs.
+---
 
 ## Implemented Features
 
-- **Shell Loop & Prompt**: Prints `minishell> `, reads commands line by line, ignores empty/whitespace-only lines and `#` comments, and exits cleanly on `Ctrl-D` (EOF). Ignores `SIGINT`/`SIGQUIT` in the shell itself and restores default handlers in child processes.
-- **Command Execution**: Forks a child and calls `execvp` with arguments and `PATH` lookup. Prints clear error messages (`command not found` / `permission denied`) without crashing the shell.
-- **Built-in Commands**: `cd [dir]` (defaults to `$HOME`), `pwd`, `exit [status]`, and `help`, executed inside the shell process.
-- **Environment Variables**: Inherits parent environment, expands `$VAR` (empty string if undefined) and `$?` (last exit status), and supports `NAME=value` assignment.
-- **I/O Redirection**: Supports `< file`, `> file` (truncate/create), and `>> file` (append/create) using `open` and `dup2`, closing all extra file descriptors. Built-ins also support redirection by saving and restoring `stdin`/`stdout`.
-- **Single Pipeline**: Supports `cmd1 | cmd2` using `pipe` and `dup2`, waiting for both children before returning to the prompt.
-- **Error Handling**: Syntax errors are caught by `yyerror` with Bison error recovery so the shell continues running.
+1. **Shell Loop & Prompt**:
+   - Displays `minishell> ` prompt repeatedly.
+   - Ignores empty lines and lines containing only whitespace.
+   - Ignores comments starting with `#`.
+   - Handles `Ctrl-D` (EOF) by exiting cleanly.
+   - Ignores `SIGINT` (Ctrl-C) at the prompt so the shell doesn't terminate unexpectedly, and resets signals to default in child processes.
 
-## Extra Features
+2. **Command Execution**:
+   - Executes external programs using `fork()` and `execvp()`.
+   - Supports command-line arguments (e.g., `ls -l /tmp`).
+   - Uses system `PATH` to locate binaries when no `/` is given.
+   - Handles errors gracefully (e.g. prints `command not found` or error message if permission is denied) without terminating the shell.
 
-- Per-command environment overrides (`FOO=bar env`, `PATH=/bin ls`).
-- Background execution with `&` (reaps finished background children with `waitpid(..., WNOHANG)`).
-- `$?` last exit status expansion and `#` comments.
-- `help` built-in command.
+3. **Built-in Commands**:
+   - `cd [dir]`: Changes current directory. If no directory is passed, changes to `HOME`. Handles invalid directories with an informative error message.
+   - `pwd`: Prints the current working directory.
+   - `exit [status]`: Terminates the minishell cleanly with the specified exit status (or the last command status).
+
+4. **Environment Variables**:
+   - Inherits environment from parent process.
+   - Expands `$VAR` references in command lines to their environment values (or empty string if undefined).
+   - Supports `$?` to get the exit code of the last command.
+   - Supports simple variable assignment `NAME=value`.
+
+5. **I/O Redirection**:
+   - Input redirection: `cmd < file` (redirects stdin).
+   - Output redirection: `cmd > file` (creates or truncates file, redirects stdout).
+   - Append redirection: `cmd >> file` (creates or appends to file).
+   - Properly closes file descriptors in both parent and children to prevent fd leaks.
+   - Supports redirection on built-in commands by saving and restoring stdin/stdout.
+
+6. **Pipelines**:
+   - Supports a single pipeline: `cmd1 | cmd2`.
+   - Connects stdout of `cmd1` to stdin of `cmd2` using `pipe()` and `dup2()`.
+   - Parent waits for both child processes before returning to the prompt.
+
+7. **Background Execution**:
+   - Commands ending with `&` run in the background.
+   - Shell reaps finished background processes using `waitpid(..., WNOHANG)`.
+
+8. **Error Handling**:
+   - Syntax errors caught by Bison call `yyerror()` and recover using `error EOL` so the shell never crashes on malformed input.
+
+---
 
 ## Known Limitations
 
-- Only a single pipe (`cmd1 | cmd2`) is supported; `a | b | c` gives a syntax error.
-- No quoting (`"..."` / `'...'`), escaping, globbing (`*`), or command substitution.
-- Redirections must come after a command word (`> file` alone is a syntax error).
-- `#` starts a comment anywhere in a word.
-- No job control (`jobs`, `fg`, `bg`) beyond `&` background execution.
-
-## Testing
-
-```sh
-make
-./tests/run_tests.sh
-python3 tests/check_fds.py
-```
+- Only a single pipe (`cmd1 | cmd2`) is supported as requested in the assignment specifications; chaining 2 or more pipes is treated as a syntax error.
+- Quoting (single or double quotes) and backslash escaping are not implemented.
+- No complex job control (`jobs`, `fg`, `bg`) beyond background `&` execution.

@@ -1,3 +1,0 @@
-minishell> PATH=/nonexistent ls
-minishell: ls: command not found
-minishell> 

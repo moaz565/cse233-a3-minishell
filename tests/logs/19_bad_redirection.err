@@ -1,4 +1,0 @@
-minishell> cat < /tmp/does_not_exist_a3.txt
-minishell: /tmp/does_not_exist_a3.txt: No such file or directory
-minishell> echo still-here
-minishell> 

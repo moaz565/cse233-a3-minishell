@@ -1,4 +1,0 @@
-minishell> FOO=bar
-minishell> echo $FOO baz
-bar baz
-minishell> 

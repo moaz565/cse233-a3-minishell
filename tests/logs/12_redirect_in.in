@@ -1,2 +1,0 @@
-echo from-the-file > /tmp/ms_redirect_in.txt
-cat < /tmp/ms_redirect_in.txt

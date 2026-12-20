@@ -1,5 +1,0 @@
-minishell> ls | wc -l | cat
-minishell: syntax error
-minishell> echo still-here
-still-here
-minishell> 

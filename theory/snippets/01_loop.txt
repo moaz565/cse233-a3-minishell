@@ -1,5 +1,0 @@
-minishell>            (the prompt, written to stderr)
-getline()             read one line from stdin
-parse_line()          flex + bison build a Pipeline or an assignment
-execute_pipeline()    fork / exec / redirect / wait
-arena_reset()         free everything that line allocated

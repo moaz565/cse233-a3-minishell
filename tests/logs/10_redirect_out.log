@@ -1,4 +1,0 @@
-minishell> echo hi > /tmp/ms_redirect_out.txt
-minishell> cat /tmp/ms_redirect_out.txt
-hi
-minishell> 

@@ -1,3 +1,0 @@
-echo one > /tmp/ms_redirect_append.txt
-echo two >> /tmp/ms_redirect_append.txt
-cat /tmp/ms_redirect_append.txt

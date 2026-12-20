@@ -1,15 +1,13 @@
 /*
- * executor.c - bynfz el command line elly et3mlo parse
+ * executor.c - bynfz el command aw el pipeline elly et3mlo parse
  *
- * - lw builtin command: bysht8l gwa el shell nfso (w by7fz stdin/stdout w yrg3hom lw fe redirection)
+ * - lw builtin (cd, pwd, exit): bysht8l gwa el shell nfso
  * - ay command tany: by3ml fork() w execvp() fl child
- * - lw pipeline (cmd1 | cmd2): by3ml pipe() w 2 children w yrbt hom b dup2()
- * - el parent by2fl kol el fds elly ft7ha w bystna el children w ysgl el status l $?
+ * - lw pipe (cmd1 | cmd2): by3ml pipe() w 2 children w dup2()
  */
 
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,41 +18,36 @@
 
 #include "shell.h"
 
-int shell_last_status = 0;
+int last_status = 0;
 
-void shell_set_status(int status)
+/* byft7 el redirection files (<, >, >>) w ywgh stdin/stdout fl child */
+static int setup_redirections(const SimpleCommand *cmd)
 {
-    shell_last_status = status;
-}
+    int fd;
 
-/* byft7 el redirection files (<, >, >>) w ywgh stdin/stdout lehom */
-static int apply_redirections(const SimpleCommand *cmd)
-{
-    if (cmd->in_path != NULL) {
-        int fd = open(cmd->in_path, O_RDONLY);
-
+    if (cmd->in_file != NULL) {
+        fd = open(cmd->in_file, O_RDONLY);
         if (fd < 0) {
-            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->in_path, strerror(errno));
+            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->in_file, strerror(errno));
             return -1;
         }
         if (dup2(fd, STDIN_FILENO) < 0) {
-            fprintf(stderr, "%s: dup2: %s\n", SHELL_NAME, strerror(errno));
+            perror("dup2");
             close(fd);
             return -1;
         }
         close(fd);
     }
 
-    if (cmd->out_path != NULL) {
+    if (cmd->out_file != NULL) {
         int flags = O_WRONLY | O_CREAT | (cmd->append ? O_APPEND : O_TRUNC);
-        int fd = open(cmd->out_path, flags, 0666);
-
+        fd = open(cmd->out_file, flags, 0644);
         if (fd < 0) {
-            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->out_path, strerror(errno));
+            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->out_file, strerror(errno));
             return -1;
         }
         if (dup2(fd, STDOUT_FILENO) < 0) {
-            fprintf(stderr, "%s: dup2: %s\n", SHELL_NAME, strerror(errno));
+            perror("dup2");
             close(fd);
             return -1;
         }
@@ -64,88 +57,17 @@ static int apply_redirections(const SimpleCommand *cmd)
     return 0;
 }
 
-/*
- * bysh8l builtin gwa el shell nfso: lw fe redirection by7fz stdin/stdout
- * fl awl w b3d ma y5ls byrg3hom tany w y2fl el copies 3shan may7slsh fd leak.
- */
-static int run_builtin_in_shell(SimpleCommand *cmd)
-{
-    int saved_in = -1;
-    int saved_out = -1;
-    int status;
-
-    fflush(NULL);
-
-    if (cmd->in_path != NULL) {
-        int fd = open(cmd->in_path, O_RDONLY);
-
-        if (fd < 0) {
-            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->in_path, strerror(errno));
-            return 1;
-        }
-        saved_in = dup(STDIN_FILENO);
-        if (saved_in < 0 || dup2(fd, STDIN_FILENO) < 0) {
-            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->in_path, strerror(errno));
-            if (saved_in >= 0)
-                close(saved_in);
-            close(fd);
-            return 1;
-        }
-        close(fd);
-    }
-
-    if (cmd->out_path != NULL) {
-        int flags = O_WRONLY | O_CREAT | (cmd->append ? O_APPEND : O_TRUNC);
-        int fd = open(cmd->out_path, flags, 0666);
-
-        if (fd < 0) {
-            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->out_path, strerror(errno));
-            if (saved_in >= 0) {
-                dup2(saved_in, STDIN_FILENO);
-                close(saved_in);
-            }
-            return 1;
-        }
-        saved_out = dup(STDOUT_FILENO);
-        if (saved_out < 0 || dup2(fd, STDOUT_FILENO) < 0) {
-            fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->out_path, strerror(errno));
-            if (saved_out >= 0)
-                close(saved_out);
-            close(fd);
-            if (saved_in >= 0) {
-                dup2(saved_in, STDIN_FILENO);
-                close(saved_in);
-            }
-            return 1;
-        }
-        close(fd);
-    }
-
-    status = builtin_run(cmd);
-
-    fflush(NULL);
-    if (saved_in >= 0) {
-        dup2(saved_in, STDIN_FILENO);
-        close(saved_in);
-    }
-    if (saved_out >= 0) {
-        dup2(saved_out, STDOUT_FILENO);
-        close(saved_out);
-    }
-    return status;
-}
-
-/* bystna el child y5ls w by7wl el wait status l exit code 3shan $? */
-static int wait_for_child(pid_t pid)
+/* bystna el child y5ls w bysgl el exit status bta3o */
+static int wait_child(pid_t pid)
 {
     int status;
-    int code;
+    int code = 1;
 
     while (waitpid(pid, &status, 0) < 0) {
         if (errno == EINTR)
             continue;
-        fprintf(stderr, "%s: waitpid: %s\n", SHELL_NAME, strerror(errno));
-        shell_set_status(1);
+        perror("waitpid");
+        last_status = 1;
         return 1;
     }
 
@@ -153,215 +75,172 @@ static int wait_for_child(pid_t pid)
         code = WEXITSTATUS(status);
     else if (WIFSIGNALED(status))
         code = 128 + WTERMSIG(status);
-    else
-        code = 1;
 
-    shell_set_status(code);
+    last_status = code;
     return code;
 }
 
-/*
- * lw execvp() fshlt: bndwr 3la el file fl PATH 3shan nfr2 ben
- * "command not found" (127) w "permission denied" (126).
- */
-static void report_exec_failure(const char *name, int error)
+/* bysh8l command gwa el child process (builtin aw external b execvp) */
+static void exec_in_child(SimpleCommand *cmd)
 {
-    char candidate[PATH_MAX];
-
-    if (strchr(name, '/') != NULL) {
-        if (access(name, F_OK) != 0) {
-            fprintf(stderr, "%s: %s: no such file or directory\n", SHELL_NAME, name);
-            _exit(127);
-        }
-        if (access(name, X_OK) != 0) {
-            fprintf(stderr, "%s: %s: permission denied\n", SHELL_NAME, name);
-            _exit(126);
-        }
-        fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, name, strerror(error));
-        _exit(126);
-    }
-
-    {
-        const char *path = getenv("PATH");
-        const char *start = path;
-        int seen = 0;
-
-        while (start != NULL && *start != '\0') {
-            const char *end = strchr(start, ':');
-            size_t length = (end != NULL) ? (size_t)(end - start) : strlen(start);
-            int fits = (length == 0) || (length + 1 + strlen(name) < sizeof candidate);
-
-            if (fits) {
-                if (length == 0) {
-                    snprintf(candidate, sizeof candidate, "%s", name);
-                } else {
-                    memcpy(candidate, start, length);
-                    candidate[length] = '/';
-                    strcpy(candidate + length + 1, name);
-                }
-                if (access(candidate, F_OK) == 0) {
-                    seen = 1;
-                    if (access(candidate, X_OK) == 0)
-                        break;
-                }
-            }
-            if (end == NULL)
-                break;
-            start = end + 1;
-        }
-        if (seen) {
-            fprintf(stderr, "%s: %s: permission denied\n", SHELL_NAME, name);
-            _exit(126);
-        }
-    }
-    fprintf(stderr, "%s: %s: command not found\n", SHELL_NAME, name);
-    _exit(127);
-}
-
-/* gwa el child process: bnzbt el env prefixes w nsh8l el command */
-static void run_in_child(SimpleCommand *cmd)
-{
-    int error;
-    int i;
-
-    /* NAME=value elly abl el command btt7t fl child da bs */
-    for (i = 0; i < cmd->nenv; i++) {
-        if (setenv(cmd->env_name[i], cmd->env_value[i], 1) != 0) {
-            fprintf(stderr, "%s: %s: cannot set variable: %s\n",
-                    SHELL_NAME, cmd->env_name[i], strerror(errno));
-            _exit(1);
-        }
-    }
-
-    if (builtin_lookup(cmd->argv[0]) >= 0) {
-        int status = builtin_run(cmd);
-
+    if (is_builtin(cmd->argv[0])) {
+        int code = run_builtin(cmd);
         fflush(NULL);
-        _exit(status);
+        _exit(code);
     }
 
     execvp(cmd->argv[0], cmd->argv);
-    error = errno;
-    report_exec_failure(cmd->argv[0], error);
+    /* lw wslna hna yb2a execvp fshlt */
+    if (errno == ENOENT) {
+        fprintf(stderr, "%s: %s: command not found\n", SHELL_NAME, cmd->argv[0]);
+        _exit(127);
+    }
+    fprintf(stderr, "%s: %s: %s\n", SHELL_NAME, cmd->argv[0], strerror(errno));
+    _exit(126);
 }
 
-/* by3ml fork w yzbt el redirection w ysh8l command wa7d */
-static int execute_single(SimpleCommand *cmd, int background)
+/* bynfz command wa7d (builtin fl shell, aw fork/exec fl child) */
+static int run_single(SimpleCommand *cmd, int background)
 {
     pid_t pid;
-    int status;
 
-    if (builtin_lookup(cmd->argv[0]) >= 0 && !background) {
-        status = run_builtin_in_shell(cmd);
-        shell_set_status(status);
-        return status;
+    /* el builtins elly mfhash pipe btsht8l gwa el shell process nfso */
+    if (is_builtin(cmd->argv[0]) && !background) {
+        int saved_in = -1;
+        int saved_out = -1;
+        int code;
+
+        /* lw fe redirection m3 builtin, bn7fz stdin/stdout w nrg3hom b3d ma y5ls */
+        if (cmd->in_file != NULL)
+            saved_in = dup(STDIN_FILENO);
+        if (cmd->out_file != NULL)
+            saved_out = dup(STDOUT_FILENO);
+
+        fflush(NULL);
+        if (setup_redirections(cmd) < 0) {
+            code = 1;
+        } else {
+            code = run_builtin(cmd);
+            fflush(NULL);
+        }
+
+        if (saved_in >= 0) {
+            dup2(saved_in, STDIN_FILENO);
+            close(saved_in);
+        }
+        if (saved_out >= 0) {
+            dup2(saved_out, STDOUT_FILENO);
+            close(saved_out);
+        }
+        last_status = code;
+        return code;
     }
 
     pid = fork();
     if (pid < 0) {
-        fprintf(stderr, "%s: fork: %s\n", SHELL_NAME, strerror(errno));
-        shell_set_status(1);
+        perror("fork");
+        last_status = 1;
         return 1;
     }
+
     if (pid == 0) {
         signal(SIGINT, SIG_DFL);
         signal(SIGQUIT, SIG_DFL);
-        if (apply_redirections(cmd) < 0)
+        if (setup_redirections(cmd) < 0)
             _exit(1);
-        run_in_child(cmd);
-        _exit(127);
+        exec_in_child(cmd);
     }
 
     if (background) {
         fprintf(stderr, "[%ld]\n", (long)pid);
-        shell_set_status(0);
+        last_status = 0;
         return 0;
     }
-    return wait_for_child(pid);
+
+    return wait_child(pid);
 }
 
-/* cmd1 | cmd2 : pipe wa7d w 2 children, el parent bystna el etnen */
-static int execute_pipeline_of_two(SimpleCommand *left, SimpleCommand *right,
-                                   int background)
+/* bynfz pipe ben 2 commands: cmd1 | cmd2 */
+static int run_pipe(SimpleCommand *left, SimpleCommand *right, int background)
 {
     int fds[2];
-    pid_t left_pid;
-    pid_t right_pid;
+    pid_t pid1;
+    pid_t pid2;
 
     if (pipe(fds) < 0) {
-        fprintf(stderr, "%s: pipe: %s\n", SHELL_NAME, strerror(errno));
-        shell_set_status(1);
+        perror("pipe");
+        last_status = 1;
         return 1;
     }
 
-    left_pid = fork();
-    if (left_pid < 0) {
-        fprintf(stderr, "%s: fork: %s\n", SHELL_NAME, strerror(errno));
+    /* awl child (cmd1): byktb fl pipe */
+    pid1 = fork();
+    if (pid1 < 0) {
+        perror("fork");
         close(fds[0]);
         close(fds[1]);
-        shell_set_status(1);
+        last_status = 1;
         return 1;
     }
-    if (left_pid == 0) {
+    if (pid1 == 0) {
         signal(SIGINT, SIG_DFL);
         signal(SIGQUIT, SIG_DFL);
         close(fds[0]);
         if (dup2(fds[1], STDOUT_FILENO) < 0) {
-            fprintf(stderr, "%s: dup2: %s\n", SHELL_NAME, strerror(errno));
+            perror("dup2");
             _exit(1);
         }
         close(fds[1]);
-        /* lw fe > file b3d el command hwa elly byksb 3n el pipe */
-        if (apply_redirections(left) < 0)
+        if (setup_redirections(left) < 0)
             _exit(1);
-        run_in_child(left);
-        _exit(127);
+        exec_in_child(left);
     }
 
-    right_pid = fork();
-    if (right_pid < 0) {
-        fprintf(stderr, "%s: fork: %s\n", SHELL_NAME, strerror(errno));
+    /* tany child (cmd2): by2ra mn el pipe */
+    pid2 = fork();
+    if (pid2 < 0) {
+        perror("fork");
         close(fds[0]);
         close(fds[1]);
-        wait_for_child(left_pid);
-        shell_set_status(1);
+        wait_child(pid1);
+        last_status = 1;
         return 1;
     }
-    if (right_pid == 0) {
+    if (pid2 == 0) {
         signal(SIGINT, SIG_DFL);
         signal(SIGQUIT, SIG_DFL);
         close(fds[1]);
         if (dup2(fds[0], STDIN_FILENO) < 0) {
-            fprintf(stderr, "%s: dup2: %s\n", SHELL_NAME, strerror(errno));
+            perror("dup2");
             _exit(1);
         }
         close(fds[0]);
-        if (apply_redirections(right) < 0)
+        if (setup_redirections(right) < 0)
             _exit(1);
-        run_in_child(right);
-        _exit(127);
+        exec_in_child(right);
     }
 
+    /* el parent by2fl el 2 ends bto3 el pipe 3shan may7slsh hang aw fd leak */
     close(fds[0]);
     close(fds[1]);
 
     if (background) {
-        fprintf(stderr, "[%ld] [%ld]\n", (long)left_pid, (long)right_pid);
-        shell_set_status(0);
+        fprintf(stderr, "[%ld] [%ld]\n", (long)pid1, (long)pid2);
+        last_status = 0;
         return 0;
     }
 
-    (void)wait_for_child(left_pid);
-    return wait_for_child(right_pid);
+    wait_child(pid1);
+    return wait_child(pid2);
 }
 
 int execute_pipeline(Pipeline *pl)
 {
     if (pl == NULL || pl->ncmds == 0) {
-        shell_set_status(0);
+        last_status = 0;
         return 0;
     }
     if (pl->ncmds == 1)
-        return execute_single(pl->cmd[0], pl->background);
-    return execute_pipeline_of_two(pl->cmd[0], pl->cmd[1], pl->background);
+        return run_single(pl->cmds[0], pl->background);
+    return run_pipe(pl->cmds[0], pl->cmds[1], pl->background);
 }

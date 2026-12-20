@@ -1,3 +1,0 @@
-minishell> FOO=bar env | grep ^FOO=
-FOO=bar
-minishell> 

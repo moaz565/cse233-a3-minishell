@@ -1,3 +1,0 @@
-minishell> echo from-the-file > /tmp/ms_redirect_in.txt
-minishell> cat < /tmp/ms_redirect_in.txt
-minishell> 

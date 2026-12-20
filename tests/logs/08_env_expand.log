@@ -1,5 +1,0 @@
-minishell> echo $HOME
-/root
-minishell> echo [$NOT_SET_ANYWHERE]
-[]
-minishell> 

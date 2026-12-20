@@ -1,3 +1,0 @@
-pwd > /tmp/ms_redirect_pwd.txt
-cat /tmp/ms_redirect_pwd.txt
-echo after

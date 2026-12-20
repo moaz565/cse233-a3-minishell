@@ -1,114 +1,79 @@
 /*
- * parser.c - el wasta ben el loop f main.c w el parser bta3 Flex/Bison
- *
- * parse_line() btdy satr wa7d ll scanner b yy_scan_string() w tsh8l yyparse()
- * w tsgl el natega f current_line. el parser msh bynfz ay 7aga bnfs-ho, hwa bs
- * bybny el ParsedLine w main.c hwa elly by2rr ynfez eh.
+ * parser.c - byrbot ben main.c w el Flex/Bison parser
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "shell.h"
 
-/* functions tal3a men el file elly Flex by3mlo */
 typedef struct yy_buffer_state *YY_BUFFER_STATE;
 extern YY_BUFFER_STATE yy_scan_string(const char *text);
 extern void yy_delete_buffer(YY_BUFFER_STATE buffer);
-
-/* mawgoda f shell.l 3shan trst el state bta3 kol satr */
-extern void lexer_begin_line(void);
-
-/* tal3a men Bison */
 extern int yyparse(void);
 
-static ParsedLine current_line;
-static int        error_reported;
+static ParsedLine result;
+static int        saw_error;
 
-/* bnfd2 el state abl ma nbda parse l satr gded */
-void parser_begin(void)
+void parser_mark_error(void)
 {
-    memset(&current_line, 0, sizeof current_line);
-    current_line.kind = LINE_EMPTY;
-    error_reported = 0;
+    saw_error = 1;
 }
 
-void parser_note_error(void)
+int parser_has_error(void)
 {
-    error_reported = 1;
+    return saw_error;
 }
 
-int parser_error_seen(void)
+void parser_set_pipeline(Pipeline *pl)
 {
-    return error_reported;
+    result.kind = LINE_PIPELINE;
+    result.pipeline = pl;
 }
 
-/*
- * lma el pipeline y5ls parsing: lw kan fe NAME=value abl el command
- * bn7othom 3la awl command 3shan ysht8lo fl child process bs (zy LANG=C sort)
- */
-void parser_emit_pipeline(Pipeline *pl)
+void parser_set_assignment(const char *name, const char *value)
 {
-    int i;
-
-    if (pl == NULL)
-        return;
-    for (i = 0; i < current_line.nassign; i++) {
-        SimpleCommand *first = pl->cmd[0];
-
-        first->env_name[first->nenv] = current_line.assign_name[i];
-        first->env_value[first->nenv] = current_line.assign_value[i];
-        first->nenv++;
-    }
-    current_line.nassign = 0;
-    current_line.kind = LINE_PIPELINE;
-    current_line.pipeline = pl;
+    result.kind = LINE_ASSIGNMENT;
+    result.var_name = strdup(name);
+    result.var_value = strdup(value);
 }
 
-/* bnsgl assignment wa7d mn elly gom f awl el satr */
-void parser_add_assignment(char *name, char *value)
+/* btfdy ay memory et7gzt ll satr el 7aly */
+void parser_cleanup(void)
 {
-    if (current_line.nassign >= MAX_ENV) {
-        fprintf(stderr, "%s: too many assignments (limit %d)\n", SHELL_NAME, MAX_ENV);
-        parser_note_error();
-        return;
-    }
-    current_line.assign_name[current_line.nassign] = name;
-    current_line.assign_value[current_line.nassign] = value;
-    current_line.nassign++;
-}
-
-/* el satr kolo kan assignments bs f main() hya elly httb2hm fl shell */
-void parser_emit_assignments(void)
-{
-    current_line.kind = LINE_ASSIGNMENT;
+    pipeline_free(result.pipeline);
+    free(result.var_name);
+    free(result.var_value);
+    memset(&result, 0, sizeof(result));
 }
 
 ParsedLine *parser_result(void)
 {
-    return &current_line;
+    return &result;
 }
 
-/*
- * bt3ml parse l satr wa7d. btrg3 0 lw kol 7aga tmam, w -1 lw fe syntax error
- * (w btkon el resala etb3t 5las).
- */
+/* bt3ml parse l satr wa7d w btrg3 0 lw tmam aw -1 lw fe syntax error */
 int parse_line(const char *text)
 {
-    YY_BUFFER_STATE buffer;
-    int status;
+    YY_BUFFER_STATE buf;
+    int rc;
 
-    parser_begin();
-    lexer_begin_line();
-    buffer = yy_scan_string(text);
-    if (buffer == NULL) {
-        fprintf(stderr, "%s: cannot scan command line\n", SHELL_NAME);
+    memset(&result, 0, sizeof(result));
+    result.kind = LINE_EMPTY;
+    saw_error = 0;
+
+    buf = yy_scan_string(text);
+    if (buf == NULL) {
+        fprintf(stderr, "%s: cannot scan line\n", SHELL_NAME);
         return -1;
     }
-    status = yyparse();
-    yy_delete_buffer(buffer);
+    rc = yyparse();
+    yy_delete_buffer(buf);
 
-    if (status != 0 || error_reported)
+    if (rc != 0 || saw_error) {
+        parser_cleanup();
         return -1;
+    }
     return 0;
 }

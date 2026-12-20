@@ -1,3 +1,0 @@
-minishell> cd /
-minishell> pwd | cat
-minishell> 

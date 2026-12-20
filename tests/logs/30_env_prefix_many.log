@@ -1,7 +1,0 @@
-minishell> A=1 B=2 E= env | grep -E ^[ABE]=
-A=1
-B=2
-E=
-minishell> A=1 nosuch
-minishell: nosuch: command not found
-minishell> 

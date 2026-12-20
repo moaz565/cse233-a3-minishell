@@ -1,2 +1,0 @@
-echo hi > /tmp/ms_redirect_out.txt
-cat /tmp/ms_redirect_out.txt

@@ -1,4 +1,0 @@
-minishell> sleep 0.2 &
-[2736]
-minishell> echo bg-done
-minishell> 
