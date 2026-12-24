@@ -1,5 +1,5 @@
 /*
- * shell.h - el definitions w el prototypes el moshtrka ben kol el files
+ * shell.h - structs and function declarations shared by all files
  */
 
 #ifndef MINISHELL_SHELL_H
@@ -9,23 +9,23 @@
 #define SHELL_PROMPT "minishell> "
 #define MAX_ARGS     256
 
-/* struct bta3 command wa7d bl args w el redirection files bta3o */
+/* data for one command with its args and redirection files */
 typedef struct {
-    char *argv[MAX_ARGS + 1];  /* a5ro NULL, argv[0] hwa esm el program */
+    char *argv[MAX_ARGS + 1];  /* ends with NULL, argv[0] is program name */
     int   argc;
-    char *in_file;             /* < file */
-    char *out_file;            /* > aw >> file */
-    int   append;              /* 1 lw >> , 0 lw > */
+    char *in_file;             /* file for < */
+    char *out_file;            /* file for > or >> */
+    int   append;              /* 1 if >>, 0 if > */
 } SimpleCommand;
 
-/* el satr kolo: command wa7d aw 2 commands benhom pipe */
+/* one input line: 1 command or 2 commands with a pipe */
 typedef struct {
     SimpleCommand *cmds[2];
     int ncmds;
-    int background;            /* 1 lw el satr a5ro & */
+    int background;            /* 1 if line ends with & */
 } Pipeline;
 
-/* no3 el satr b3d el parsing */
+/* type of line after parsing */
 typedef enum {
     LINE_EMPTY = 0,
     LINE_PIPELINE,

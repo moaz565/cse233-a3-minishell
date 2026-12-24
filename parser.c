@@ -1,5 +1,5 @@
 /*
- * parser.c - byrbot ben main.c w el Flex/Bison parser
+ * parser.c - connects main.c with the flex/bison parser
  */
 
 #include <stdio.h>
@@ -11,6 +11,7 @@
 typedef struct yy_buffer_state *YY_BUFFER_STATE;
 extern YY_BUFFER_STATE yy_scan_string(const char *text);
 extern void yy_delete_buffer(YY_BUFFER_STATE buffer);
+extern void lexer_begin_line(void);
 extern int yyparse(void);
 
 static ParsedLine result;
@@ -39,7 +40,7 @@ void parser_set_assignment(const char *name, const char *value)
     result.var_value = strdup(value);
 }
 
-/* btfdy ay memory et7gzt ll satr el 7aly */
+/* free memory used by the current parsed line */
 void parser_cleanup(void)
 {
     pipeline_free(result.pipeline);
@@ -53,7 +54,7 @@ ParsedLine *parser_result(void)
     return &result;
 }
 
-/* bt3ml parse l satr wa7d w btrg3 0 lw tmam aw -1 lw fe syntax error */
+/* parse one line, return 0 if ok or -1 if there is a syntax error */
 int parse_line(const char *text)
 {
     YY_BUFFER_STATE buf;
@@ -62,6 +63,7 @@ int parse_line(const char *text)
     memset(&result, 0, sizeof(result));
     result.kind = LINE_EMPTY;
     saw_error = 0;
+    lexer_begin_line();
 
     buf = yy_scan_string(text);
     if (buf == NULL) {

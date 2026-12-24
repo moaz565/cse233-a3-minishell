@@ -1,5 +1,5 @@
-# Makefile bta3 CSE233 Assignment 3 - minishell
-# Ektb "make" 3shan y3ml build ll executable ./minishell
+# Makefile for CSE233 Assignment 3 - minishell
+# run "make" to compile the program
 
 CC      ?= cc
 FLEX    ?= flex
@@ -18,11 +18,11 @@ all: $(TARGET)
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS)
 
-# Bison bytl3 el parser w el header bta3 el tokens
+# bison makes the parser file and token header
 shell.tab.c shell.tab.h: shell.y $(HEADERS)
 	$(BISON) -d -o shell.tab.c shell.y
 
-# Flex bytl3 el scanner
+# flex makes the scanner file
 shell.lex.c: shell.l shell.tab.h
 	$(FLEX) -o shell.lex.c shell.l
 

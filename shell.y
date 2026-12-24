@@ -1,8 +1,8 @@
 /*
- * shell.y - Bison grammar bta3 el minishell
+ * shell.y - bison grammar for minishell
  *
- * bybny el internal representation (SimpleCommand w Pipeline) mn 8er ma ynfz
- * ay command hna. main.c hya elly btsh8l el natega b3d ma el satr y5ls.
+ * builds SimpleCommand and Pipeline structs only, does not run commands here.
+ * main.c runs the parsed result after the line finishes parsing.
  */
 
 %{
@@ -27,7 +27,7 @@ void yyerror(const char *msg);
 %type <pl>  pipeline
 %type <cmd> command
 
-/* lw 7sl syntax error, Bison byfdy el tokens w el structs elly etbnt */
+/* free allocated memory if a syntax error happens */
 %destructor { free($$); } WORD
 %destructor { cmd_free($$); } command
 %destructor { pipeline_free($$); } pipeline
@@ -41,7 +41,7 @@ input:
   ;
 
 line:
-    EOL                        { /* satr fady aw spaces bs */ }
+    EOL                        { /* empty line, do nothing */ }
   | WORD ASSIGN WORD EOL       { parser_set_assignment($1, $3); free($1); free($3); }
   | WORD ASSIGN EOL            { parser_set_assignment($1, ""); free($1); }
   | pipeline EOL               { parser_set_pipeline($1); }
@@ -64,7 +64,7 @@ command:
 
 %%
 
-/* bttb3 syntax error w btsb el shell ykml sh8l */
+/* print syntax error and let the shell keep running */
 void yyerror(const char *msg)
 {
     (void)msg;

@@ -1,8 +1,8 @@
 /*
- * main.c - el loop el ra2esya bta3t el minishell
+ * main.c - main loop for minishell
  *
- * bttb3 el prompt, bt2ra satr mn stdin, tb3to ll parser, w tnfz elly reg3.
- * Ctrl-D (EOF) by2fl el shell b ndafa, w ay syntax error byskip el satr bs.
+ * prints the prompt, reads a line, sends it to the parser, and runs it.
+ * Ctrl-D exits cleanly, and syntax errors only skip that line.
  */
 
 #include <errno.h>
@@ -19,7 +19,7 @@
 static char  *line_buf = NULL;
 static size_t line_cap = 0;
 
-/* byfdy kol el memory w by2fl el shell */
+/* free memory and exit the shell */
 void shell_exit(int status)
 {
     fflush(NULL);
@@ -29,7 +29,7 @@ void shell_exit(int status)
     exit(status);
 }
 
-/* bnlom ay background child 5ls 3shan mayb2ash zombie */
+/* clean up finished background children so there are no zombies */
 static void reap_zombies(void)
 {
     int status;
@@ -41,7 +41,7 @@ int main(void)
 {
     int interactive = isatty(STDIN_FILENO);
 
-    signal(SIGINT, SIG_IGN);   /* Ctrl-C may2flsh el shell */
+    signal(SIGINT, SIG_IGN);   /* do not close shell on Ctrl-C */
     signal(SIGQUIT, SIG_IGN);
 
     for (;;) {
@@ -70,7 +70,7 @@ int main(void)
         if (!interactive)
             fputs(line_buf, stderr);
 
-        /* lw a5r satr msh by5ls b \n, bnzwd \n 3shan el parser y2fl el satr */
+        /* add newline if last line in input does not have one */
         if (len == 0 || line_buf[len - 1] != '\n') {
             if ((size_t)len + 2 > line_cap) {
                 char *tmp = realloc(line_buf, (size_t)len + 2);

@@ -1,5 +1,5 @@
 /*
- * builtins.c - el commands elly btsht8l gwa el shell process nfso (cd, pwd, exit)
+ * builtins.c - commands that run inside the shell itself (cd, pwd, exit)
  */
 
 #include <errno.h>
@@ -11,7 +11,7 @@
 
 #include "shell.h"
 
-/* btt2kd lw el command builtin wla la */
+/* check if the command name is a built-in */
 int is_builtin(const char *name)
 {
     if (name == NULL)
@@ -21,7 +21,7 @@ int is_builtin(const char *name)
            strcmp(name, "exit") == 0;
 }
 
-/* cd [dir] - lw mfesh dir byro7 3la $HOME */
+/* cd [dir] - if no dir is given, go to $HOME */
 static int builtin_cd(SimpleCommand *cmd)
 {
     const char *target;
@@ -44,7 +44,7 @@ static int builtin_cd(SimpleCommand *cmd)
     return 0;
 }
 
-/* pwd - bytb3 el current working directory */
+/* pwd - print current directory */
 static int builtin_pwd(SimpleCommand *cmd)
 {
     char buf[PATH_MAX];
@@ -61,7 +61,7 @@ static int builtin_pwd(SimpleCommand *cmd)
     return 0;
 }
 
-/* exit [status] - by2fl el shell w yfdy el memory */
+/* exit [status] - close the shell and free memory */
 static int builtin_exit(SimpleCommand *cmd)
 {
     int status = last_status;

@@ -1,9 +1,9 @@
 /*
- * executor.c - bynfz el command aw el pipeline elly et3mlo parse
+ * executor.c - runs the parsed command or pipeline
  *
- * - lw builtin (cd, pwd, exit): bysht8l gwa el shell nfso
- * - ay command tany: by3ml fork() w execvp() fl child
- * - lw pipe (cmd1 | cmd2): by3ml pipe() w 2 children w dup2()
+ * - built-in commands (cd, pwd, exit) run inside the shell process
+ * - external commands use fork() and execvp() in a child process
+ * - pipe (cmd1 | cmd2) uses pipe(), two children, and dup2()
  */
 
 #include <errno.h>
@@ -20,7 +20,7 @@
 
 int last_status = 0;
 
-/* byft7 el redirection files (<, >, >>) w ywgh stdin/stdout fl child */
+/* open redirection files (<, >, >>) and connect them to stdin/stdout */
 static int setup_redirections(const SimpleCommand *cmd)
 {
     int fd;
@@ -57,7 +57,7 @@ static int setup_redirections(const SimpleCommand *cmd)
     return 0;
 }
 
-/* bystna el child y5ls w bysgl el exit status bta3o */
+/* wait for a child process and save its exit code */
 static int wait_child(pid_t pid)
 {
     int status;
@@ -80,7 +80,7 @@ static int wait_child(pid_t pid)
     return code;
 }
 
-/* bysh8l command gwa el child process (builtin aw external b execvp) */
+/* run a command inside the child process */
 static void exec_in_child(SimpleCommand *cmd)
 {
     if (is_builtin(cmd->argv[0])) {
@@ -90,7 +90,7 @@ static void exec_in_child(SimpleCommand *cmd)
     }
 
     execvp(cmd->argv[0], cmd->argv);
-    /* lw wslna hna yb2a execvp fshlt */
+    /* if we reach here, execvp failed */
     if (errno == ENOENT) {
         fprintf(stderr, "%s: %s: command not found\n", SHELL_NAME, cmd->argv[0]);
         _exit(127);
@@ -99,18 +99,18 @@ static void exec_in_child(SimpleCommand *cmd)
     _exit(126);
 }
 
-/* bynfz command wa7d (builtin fl shell, aw fork/exec fl child) */
+/* run one command (built-in in shell, or fork/exec for external) */
 static int run_single(SimpleCommand *cmd, int background)
 {
     pid_t pid;
 
-    /* el builtins elly mfhash pipe btsht8l gwa el shell process nfso */
+    /* built-ins run directly in the shell when not in background */
     if (is_builtin(cmd->argv[0]) && !background) {
         int saved_in = -1;
         int saved_out = -1;
         int code;
 
-        /* lw fe redirection m3 builtin, bn7fz stdin/stdout w nrg3hom b3d ma y5ls */
+        /* save stdin/stdout so we can restore them after built-in redirection */
         if (cmd->in_file != NULL)
             saved_in = dup(STDIN_FILENO);
         if (cmd->out_file != NULL)
@@ -160,7 +160,7 @@ static int run_single(SimpleCommand *cmd, int background)
     return wait_child(pid);
 }
 
-/* bynfz pipe ben 2 commands: cmd1 | cmd2 */
+/* run one pipe between two commands: cmd1 | cmd2 */
 static int run_pipe(SimpleCommand *left, SimpleCommand *right, int background)
 {
     int fds[2];
@@ -173,7 +173,7 @@ static int run_pipe(SimpleCommand *left, SimpleCommand *right, int background)
         return 1;
     }
 
-    /* awl child (cmd1): byktb fl pipe */
+    /* first child writes to the pipe */
     pid1 = fork();
     if (pid1 < 0) {
         perror("fork");
@@ -196,7 +196,7 @@ static int run_pipe(SimpleCommand *left, SimpleCommand *right, int background)
         exec_in_child(left);
     }
 
-    /* tany child (cmd2): by2ra mn el pipe */
+    /* second child reads from the pipe */
     pid2 = fork();
     if (pid2 < 0) {
         perror("fork");
@@ -220,7 +220,7 @@ static int run_pipe(SimpleCommand *left, SimpleCommand *right, int background)
         exec_in_child(right);
     }
 
-    /* el parent by2fl el 2 ends bto3 el pipe 3shan may7slsh hang aw fd leak */
+    /* close both pipe ends in parent so reader gets EOF and no fd leak */
     close(fds[0]);
     close(fds[1]);
 

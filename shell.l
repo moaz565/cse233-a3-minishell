@@ -1,8 +1,10 @@
 /*
- * shell.l - Flex scanner bta3 el minishell
+ * shell.l - flex scanner for minishell
  *
- * by2sm el satr l tokens: WORD, PIPE, LT, GT, GTGT, AMP, ASSIGN, EOL
- * w bytnsh el spaces/tabs w el comments (#), w byfok $VAR w $?.
+ * splits the input line into tokens: WORD, PIPE, LT, GT, GTGT, AMP, ASSIGN, EOL.
+ * skips spaces, tabs, and # comments. also expands $VAR and $?.
+ * '=' is only returned as ASSIGN at the start of a NAME=value line,
+ * otherwise it stays inside the WORD (so echo a=b or ls --color=auto work).
  */
 
 %option noyywrap nounput noinput nodefault
@@ -16,7 +18,34 @@
 #include "shell.h"
 #include "shell.tab.h"
 
-/* btfok $VAR w $? gwa el kelma, w btrg3 string gded b malloc */
+/* flags to know if '=' is for NAME=value at start of the line */
+static int line_start = 1;
+static int need_eq = 0;
+static int after_eq = 0;
+
+/* called before parsing each new line to reset the flags */
+void lexer_begin_line(void)
+{
+    line_start = 1;
+    need_eq = 0;
+    after_eq = 0;
+}
+
+/* checks if word starts with a valid variable name followed by '=' */
+static int assign_name_len(const char *s)
+{
+    int i = 0;
+
+    if (!(isalpha((unsigned char)s[0]) || s[0] == '_'))
+        return 0;
+    while (isalnum((unsigned char)s[i]) || s[i] == '_')
+        i++;
+    if (s[i] == '=')
+        return i;
+    return 0;
+}
+
+/* replaces $VAR and $? inside a word and returns a new malloc string */
 static char *expand_vars(const char *raw)
 {
     size_t cap = strlen(raw) + 64;
@@ -45,7 +74,7 @@ static char *expand_vars(const char *raw)
             while ((isalnum((unsigned char)raw[i]) || raw[i] == '_') && k < sizeof(name) - 1)
                 name[k++] = raw[i++];
             name[k] = '\0';
-            val = getenv(name); /* NULL lw el variable msh mawgod */
+            val = getenv(name); /* NULL if variable is not set */
         } else {
             name[0] = raw[i++];
             name[1] = '\0';
@@ -73,20 +102,47 @@ static char *expand_vars(const char *raw)
 }
 %}
 
-WORD  [^ \t\r\n|&<>#=]+
+WORD  [^ \t\r\n|&<>#]+
 
 %%
 
-[ \t\r]+        { /* bnshyl el masafat w el tabs */ }
-#[^\n]*         { /* comment l a5r el satr */ }
-\n              { return EOL; }
-"|"             { return PIPE; }
-">>"            { return GTGT; }
-">"             { return GT; }
-"<"             { return LT; }
-"&"             { return AMP; }
-"="             { return ASSIGN; }
+[ \t\r]+        { /* ignore spaces and tabs */ }
+#[^\n]*         { /* ignore comment until end of line */ }
+\n              { lexer_begin_line(); return EOL; }
+"|"             { line_start = 0; return PIPE; }
+">>"            { line_start = 0; return GTGT; }
+">"             { line_start = 0; return GT; }
+"<"             { line_start = 0; return LT; }
+"&"             { line_start = 0; return AMP; }
 {WORD}          {
+                    if (need_eq && yytext[0] == '=') {
+                        /* return only '=' and put the value back for next scan */
+                        need_eq = 0;
+                        after_eq = 1;
+                        yyless(1);
+                        return ASSIGN;
+                    }
+                    if (after_eq) {
+                        /* this is the value after '=', keep any extra '=' in it */
+                        after_eq = 0;
+                        yylval.str = expand_vars(yytext);
+                        return WORD;
+                    }
+                    if (line_start) {
+                        int n = assign_name_len(yytext);
+                        line_start = 0;
+                        if (n > 0) {
+                            /* send variable name first, then '=' next time */
+                            need_eq = 1;
+                            yyless(n);
+                            yylval.str = strdup(yytext);
+                            if (yylval.str == NULL) {
+                                perror("strdup");
+                                exit(1);
+                            }
+                            return WORD;
+                        }
+                    }
                     yylval.str = expand_vars(yytext);
                     return WORD;
                 }

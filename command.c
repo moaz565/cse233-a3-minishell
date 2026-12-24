@@ -1,5 +1,5 @@
 /*
- * command.c - functions bt3ml create w free ll structs bta3t el commands
+ * command.c - functions to make and free command structs
  */
 
 #include <stdio.h>
@@ -8,7 +8,7 @@
 
 #include "shell.h"
 
-/* bt3ml struct gded l command wa7d */
+/* make a new empty command struct */
 SimpleCommand *cmd_create(void)
 {
     SimpleCommand *cmd = calloc(1, sizeof(SimpleCommand));
@@ -19,7 +19,7 @@ SimpleCommand *cmd_create(void)
     return cmd;
 }
 
-/* btzwd argument 3la el command */
+/* add one argument to the command */
 void cmd_add_arg(SimpleCommand *cmd, const char *arg)
 {
     if (cmd == NULL || arg == NULL)
@@ -37,7 +37,7 @@ void cmd_add_arg(SimpleCommand *cmd, const char *arg)
     cmd->argv[cmd->argc] = NULL;
 }
 
-/* btsgl esm el input file (<) */
+/* save input file name for < */
 void cmd_set_input(SimpleCommand *cmd, const char *path)
 {
     if (cmd == NULL || path == NULL)
@@ -46,7 +46,7 @@ void cmd_set_input(SimpleCommand *cmd, const char *path)
     cmd->in_file = strdup(path);
 }
 
-/* btsgl esm el output file (> aw >>) */
+/* save output file name for > or >> */
 void cmd_set_output(SimpleCommand *cmd, const char *path, int append)
 {
     if (cmd == NULL || path == NULL)
@@ -56,7 +56,7 @@ void cmd_set_output(SimpleCommand *cmd, const char *path, int append)
     cmd->append = append;
 }
 
-/* btfdy el memory bta3t command wa7d */
+/* free all memory for one command */
 void cmd_free(SimpleCommand *cmd)
 {
     int i;
@@ -69,7 +69,7 @@ void cmd_free(SimpleCommand *cmd)
     free(cmd);
 }
 
-/* bt3ml pipeline gded w t7ot feh awl command */
+/* make a new pipeline and put the first command in it */
 Pipeline *pipeline_create(SimpleCommand *first)
 {
     Pipeline *pl = calloc(1, sizeof(Pipeline));
@@ -84,7 +84,7 @@ Pipeline *pipeline_create(SimpleCommand *first)
     return pl;
 }
 
-/* btzwd el command el tany b3d el pipe */
+/* add the second command after | */
 void pipeline_set_second(Pipeline *pl, SimpleCommand *second)
 {
     if (pl == NULL || second == NULL)
@@ -93,7 +93,7 @@ void pipeline_set_second(Pipeline *pl, SimpleCommand *second)
     pl->ncmds = 2;
 }
 
-/* btfdy el memory bta3t el pipeline kolo */
+/* free memory for the pipeline and its commands */
 void pipeline_free(Pipeline *pl)
 {
     int i;
